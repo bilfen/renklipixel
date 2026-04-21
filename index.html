@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Piksel Sanat Dünyası</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'VT323', monospace;
+            background-color: #fefce8;
+            touch-action: manipulation;
+            /* Ekranın dışına taşmayı ve kaydırmayı tamamen engeller */
+            overflow: hidden; 
+            height: 100vh;
+            width: 100vw;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        /* Başlangıç Ekranı - Sarı Piksel Tema */
+        #start-screen {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: #fde047;
+            background-image: 
+                linear-gradient(45deg, #facc15 25%, transparent 25%, transparent 75%, #facc15 75%, #facc15), 
+                linear-gradient(45deg, #facc15 25%, transparent 25%, transparent 75%, #facc15 75%, #facc15);
+            background-size: 40px 40px;
+            background-position: 0 0, 20px 20px;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 500; text-align: center; padding: 20px;
+        }
+
+        .pixel-image { image-rendering: pixelated; }
+
+        /* Araç ve Renk Paneli */
+        .color-sidebar {
+            width: 110px; background: white; border-right: 4px solid #000;
+            display: flex; flex-direction: column; align-items: center; padding: 10px 0; 
+            z-index: 20; height: 100vh; overflow-y: auto; flex-shrink: 0;
+        }
+        .tool-btn {
+            width: 45px; height: 45px; border-radius: 0; margin-bottom: 5px;
+            border: 4px solid #e2e8f0; cursor: pointer; transition: all 0.1s;
+            display: flex; align-items: center; justify-content: center; font-size: 20px; background: white;
+        }
+        .tool-btn.active { border-color: #000; background-color: #fef08a; transform: scale(1.1); }
+        
+        .color-btn {
+            width: 32px; height: 32px; margin: 2px; border: 4px solid #e2e8f0; cursor: pointer;
+        }
+        .color-btn.active { border-color: #000; transform: scale(1.1); box-shadow: 4px 4px 0 #000; }
+
+        /* Çizim Grid'i - Ekrana Sığması İçin Güncellendi */
+        .pixel-grid {
+            display: grid; grid-template-columns: repeat(40, 1fr); gap: 1px;
+            background-color: #cbd5e1; border: 8px solid #000; box-shadow: 8px 8px 0 rgba(0,0,0,1);
+            width: 100%; max-width: 500px; aspect-ratio: 1 / 1; 
+            image-rendering: pixelated; flex-shrink: 0;
+        }
+        .pixel-cell { background-color: white; cursor: crosshair; }
+
+        /* Animasyon Efektleri */
+        @keyframes pixel-wiggle {
+            0% { transform: translate(0, 0); }
+            25% { transform: translate(1px, -1px); }
+            50% { transform: translate(-1px, 1px); }
+            75% { transform: translate(1px, 1px); }
+            100% { transform: translate(0, 0); }
+        }
+        .is-animating .pixel-cell:not([style*="background-color: white"]) {
+            animation: pixel-wiggle 0.3s infinite ease-in-out; z-index: 5; box-shadow: 0 0 5px rgba(255,255,255,0.8);
+        }
+
+        /* Kutlama Ekranı */
+        .celebration-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255, 255, 255, 0.95); z-index: 1000;
+            justify-content: center; align-items: center; flex-direction: column;
+        }
+
+        /* İpucu Kutusu */
+        .guide-grid { 
+            display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; 
+            width: 100%; aspect-ratio: 1/1; border: 4px solid black; 
+        }
+        
+        /* 8-bit Buton Stili */
+        .btn-8bit {
+            border: 4px solid black; box-shadow: 4px 4px 0px black; font-weight: bold; text-transform: uppercase;
+            transition: all 0.1s;
+        }
+        .btn-8bit:active { transform: translate(4px, 4px); box-shadow: 0px 0px 0px black; }
+
+        .eraser-tool { background: repeating-linear-gradient(45deg, #ff99cc, #ff99cc 10px, #ffffff 10px, #ffffff 20px); }
+    </style>
+</head>
+<body class="flex flex-row overflow-hidden bg-[#f8fafc] w-full h-full">
+
+    <!-- Giriş Ekranı (Sarı Tema, Logolar, Kapak) -->
+    <div id="start-screen">
+        <!-- Sol Üst Logo -->
+        <img src="https://drive.google.com/uc?export=view&id=1GHJsnbNf_XKnYRqtSJLog9VYSC8TcrES" alt="Sol Logo" class="absolute top-4 left-4 w-16 h-16 md:w-24 md:h-24 pixel-image bg-white border-4 border-black shadow-[4px_4px_0_rgba(0,0,0,1)] object-contain p-1" onerror="this.style.display='none'">
+        
+        <!-- Sağ Üst Logo -->
+        <img src="https://drive.google.com/uc?export=view&id=1GHJsnbNf_XKnYRqtSJLog9VYSC8TcrES" alt="Sağ Logo" class="absolute top-4 right-4 w-16 h-16 md:w-24 md:h-24 pixel-image bg-white border-4 border-black shadow-[4px_4px_0_rgba(0,0,0,1)] object-contain p-1" onerror="this.style.display='none'">
+
+        <div class="mb-4">
+            <!-- Kapak Görseli -->
+            <img src="https://drive.google.com/uc?export=view&id=1BJLIRpODmvQObJegbdyWN-PsSKTuXL_A" alt="Kapak Görseli" class="w-48 h-48 md:w-64 md:h-64 mx-auto pixel-image border-4 border-black shadow-[8px_8px_0_rgba(0,0,0,1)] bg-white object-contain p-2" onerror="this.style.display='none'">
+        </div>
+        <h1 class="text-5xl md:text-8xl text-black mb-6 bg-white px-6 py-2 border-4 border-black transform -rotate-2 shadow-[8px_8px_0_rgba(0,0,0,1)]">Renkli Piksel Dünyası</h1>
+        <button id="start-activity-btn" class="btn-8bit px-10 py-3 md:px-12 md:py-4 bg-blue-500 hover:bg-blue-400 text-white text-3xl md:text-4xl">
+            OYUNA BAŞLA!
+        </button>
+    </div>
+
+    <!-- Yan Panel (Araçlar ve Renkler) -->
+    <div class="color-sidebar">
+        <p class="text-lg font-bold text-black mb-1 uppercase border-b-2 border-black w-full text-center pb-1">Araçlar</p>
+        <div class="flex flex-col gap-2 px-2 mb-2 w-full items-center">
+            <button class="tool-btn active" id="tool-pencil" title="Kalem">✏️</button>
+            <button class="tool-btn eraser-tool" id="tool-eraser" title="Silgi"><span class="bg-white text-[10px] px-1 font-black">SIL</span></button>
+        </div>
+        
+        <p class="text-lg font-bold text-black mb-1 uppercase border-b-2 border-black w-full text-center pb-1 mt-2">Renkler</p>
+        <div class="grid grid-cols-2 gap-1 px-1 mb-2" id="palette-container">
+            <!-- Renkler JS ile yüklenecek -->
+        </div>
+    </div>
+
+    <!-- Ana Oyun Alanı (Kaydırma Yok, Her Şey Ortalanmış) -->
+    <main class="flex-1 flex flex-col justify-between items-center p-2 md:p-4 h-full overflow-hidden relative">
+        
+        <!-- Üst Bilgi Barı (Küçültüldü) -->
+        <div class="w-full max-w-5xl flex justify-between items-center mb-2 shrink-0 bg-white border-4 border-black p-2 shadow-[4px_4px_0_rgba(0,0,0,1)]">
+            <div class="flex items-center gap-4">
+                <div class="flex items-center gap-2">
+                    <span class="text-rose-500 text-2xl">❤️</span>
+                    <span id="total-hearts" class="font-black text-black text-2xl">0</span>
+                </div>
+                <div class="bg-yellow-300 px-3 py-1 text-black font-bold text-xl border-2 border-black">
+                    Bölüm: <span id="level-num">1</span> / 15
+                </div>
+            </div>
+            <button id="show-hint-btn" class="btn-8bit bg-purple-500 text-white px-3 py-1 text-lg hidden">İPUCU 🎈</button>
+        </div>
+
+        <!-- Robot Mesajı (Görev) -->
+        <div class="w-full max-w-5xl flex items-center space-x-4 mb-2 shrink-0 bg-white p-2 border-4 border-black shadow-[4px_4px_0_rgba(0,0,0,1)]">
+            <p id="instruction-text" class="text-black font-bold text-2xl leading-tight tracking-wide">Görev yükleniyor...</p>
+        </div>
+
+        <!-- ORTA ALAN: Çizim Grid'i (Sol) ve İpucu Paneli (Sağ) -->
+        <div class="flex-1 w-full max-w-5xl flex flex-row items-center justify-center gap-4 md:gap-8 min-h-0 overflow-hidden py-1">
+            <!-- Çizim Alanı -->
+            <div id="grid-container" class="pixel-grid"></div>
+
+            <!-- SAĞDAKİ Sabit İpucu Paneli -->
+            <div id="hint-panel" class="hidden shrink-0 flex-col items-center justify-center bg-white border-4 border-black p-3 shadow-[4px_4px_0_rgba(0,0,0,1)] w-32 md:w-40 h-auto">
+                <span class="text-xl md:text-2xl font-black text-black mb-1 uppercase text-center">Örnek</span>
+                <div id="guide-image" class="guide-grid"></div>
+            </div>
+        </div>
+
+        <!-- Alt Menü Butonları (Küçültüldü) -->
+        <div class="shrink-0 mt-2 max-w-5xl w-full flex gap-3">
+            <button id="clear-btn" class="flex-1 py-2 btn-8bit bg-red-500 text-white text-xl md:text-2xl">🗑️ TEMİZLE</button>
+            <button id="animate-btn" class="flex-1 py-2 btn-8bit bg-yellow-400 text-black text-xl md:text-2xl">✨ CANLANDIR</button>
+            <button id="next-btn" class="flex-[2] py-2 btn-8bit bg-green-500 text-white text-2xl md:text-3xl">SONRAKİ ➡️</button>
+        </div>
+    </main>
+
+    <!-- Kutlama Ekranı -->
+    <div id="celebration" class="celebration-overlay">
+        <h2 id="celebration-title" class="text-8xl text-green-500 mb-4 text-center border-black shadow-black drop-shadow-lg">HARİKA!</h2>
+        <div class="flex items-center space-x-4 mb-8">
+            <span class="text-6xl animate-bounce text-yellow-400">✦</span>
+            <span class="text-6xl animate-bounce text-rose-500">❤️</span>
+            <span class="text-6xl animate-bounce text-yellow-400">✦</span>
+        </div>
+        <button id="continue-btn" class="px-12 py-6 bg-blue-500 text-white btn-8bit text-4xl hover:bg-blue-400">DEVAM ET 🚀</button>
+    </div>
+
+    <script>
+        const gridContainer = document.getElementById('grid-container');
+        const instructionText = document.getElementById('instruction-text');
+        const nextBtn = document.getElementById('next-btn');
+        const paletteContainer = document.getElementById('palette-container');
+        const toolButtons = document.querySelectorAll('.tool-btn');
+        const clearBtn = document.getElementById('clear-btn');
+        const animateBtn = document.getElementById('animate-btn');
+        const celebration = document.getElementById('celebration');
+        const continueBtn = document.getElementById('continue-btn');
+        const hintPanel = document.getElementById('hint-panel');
+        const guideImage = document.getElementById('guide-image');
+        const showHintBtn = document.getElementById('show-hint-btn');
+        const totalHeartsDisp = document.getElementById('total-hearts');
+        const levelNumDisp = document.getElementById('level-num');
+        const startScreen = document.getElementById('start-screen');
+        const startActivityBtn = document.getElementById('start-activity-btn');
+
+        let activeColor = '#ef4444';
+        let activeTool = 'pencil';
+        let currentLevel = 0;
+        let totalHearts = 0;
+        let isAnimated = false;
+        let isDrawing = false;
+
+        const colorList = [
+            '#ef4444', '#f97316', '#facc15', '#22c55e', '#3b82f6', '#a855f7',
+            '#000000', '#78350f', '#ec4899', '#10b981', '#6366f1', '#ffffff',
+            '#fca5a5', '#fdba74', '#fde047', '#86efac', '#93c5fd', '#d8b4fe'
+        ];
+
+        // İpucu renkleri
+        const W = '#ffffff', R = '#ef4444', G = '#22c55e', B = '#3b82f6', Y = '#facc15', O = '#f97316', P = '#ec4899', V = '#a855f7', K = '#000000', BR = '#78350f';
+
+        const levels = [
+            { task: "1. Görev: Kırmızı bir elma yapalım! Sapı kahverengi, yaprağı yeşil olsun. 🍎", guide: [W,W,W,BR,G,G,W, W,W,BR,BR,W,W,W, W,R,R,R,R,R,W, R,R,R,R,R,R,R, R,R,R,R,R,R,R, R,R,R,R,R,R,R, W,R,R,R,R,R,W] },
+            { task: "2. Görev: Sarı bir yıldız yap! ⭐", guide: [W,W,W,Y,W,W,W, W,W,Y,Y,Y,W,W, Y,Y,Y,Y,Y,Y,Y, W,Y,Y,Y,Y,Y,W, W,W,Y,Y,Y,W,W, W,Y,Y,W,Y,Y,W, Y,Y,W,W,W,Y,Y] },
+            { task: "3. Görev: Yeşil bir ağaç yap! Gövdesi kahverengi olsun. 🌳", guide: [W,G,G,G,G,G,W, G,G,G,G,G,G,G, G,G,G,G,G,G,G, G,G,G,G,G,G,G, W,W,BR,BR,BR,W,W, W,W,BR,BR,BR,W,W, W,W,BR,BR,BR,W,W] },
+            { task: "4. Görev: Mavi bir bulut yapalım! ☁️", guide: [W,W,W,W,W,W,W, W,W,B,B,B,W,W, W,B,B,B,B,B,W, B,B,B,B,B,B,B, B,B,B,B,B,B,B, W,B,B,B,B,B,W, W,W,W,W,W,W,W] },
+            { task: "5. Görev: Parlayan bir güneş çiz! ☀️", guide: [Y,W,W,Y,W,W,Y, W,Y,Y,Y,Y,Y,W, W,Y,Y,Y,Y,Y,W, Y,Y,Y,Y,Y,Y,Y, W,Y,Y,Y,Y,Y,W, W,Y,Y,Y,Y,Y,W, Y,W,W,Y,W,W,Y] },
+            { task: "6. Görev: Pembe ve kırmızı ile bir kalp yap! ❤️", guide: [W,P,P,W,P,P,W, P,P,R,P,R,P,P, P,R,R,R,R,R,P, P,R,R,R,R,R,P, W,P,R,R,R,P,W, W,W,P,R,P,W,W, W,W,W,P,W,W,W] },
+            { task: "7. Görev: Sevimli bir çiçek çiz! 🌸", guide: [W,W,W,W,W,W,W, W,W,P,P,P,W,W, W,P,Y,Y,Y,P,W, W,P,Y,Y,Y,P,W, W,W,P,P,P,W,W, W,W,W,G,W,W,W, W,W,G,G,G,W,W] },
+            { task: "8. Görev: Sarı bir gülen yüz yap! 😊", guide: [W,W,Y,Y,Y,W,W, W,Y,Y,Y,Y,Y,W, Y,Y,K,Y,K,Y,Y, Y,Y,Y,Y,Y,Y,Y, Y,K,Y,Y,Y,K,Y, W,Y,K,K,K,Y,W, W,W,Y,Y,Y,W,W] },
+            { task: "9. Görev: Kırmızı çatılı küçük bir ev çiz! 🏠", guide: [W,W,W,R,W,W,W, W,W,R,R,R,W,W, W,R,R,R,R,R,W, R,R,R,R,R,R,R, W,W,W,W,W,W,W, W,W,W,B,W,W,W, W,W,W,B,W,W,W] },
+            { task: "10. Görev: Denizde yüzen bir gemi yap! ⛵", guide: [W,W,W,W,W,W,W, W,W,W,W,W,W,W, W,W,W,R,W,W,W, W,W,R,R,W,W,W, W,R,R,R,W,W,W, BR,BR,BR,BR,BR,BR,BR, W,B,B,B,B,B,W] },
+            { task: "11. Görev: Turuncu, tatlı bir balık çiz! 🐟", guide: [W,W,W,W,W,W,W, W,W,W,O,O,W,W, W,O,O,O,O,O,W, O,O,O,O,W,O,O, W,O,O,O,O,O,W, W,W,W,O,O,W,W, W,W,W,W,W,W,W] },
+            { task: "12. Görev: Hızlı, kırmızı bir araba çiz! 🚗", guide: [W,W,W,W,W,W,W, W,W,W,W,W,W,W, W,W,R,R,R,W,W, W,R,R,R,R,R,W, R,R,R,R,R,R,R, W,K,W,W,W,K,W, W,W,W,W,W,W,W] },
+            { task: "13. Görev: Mor kanatlı bir kelebek çiz! 🦋", guide: [W,W,W,W,W,W,W, V,V,W,K,W,V,V, V,V,V,K,V,V,V, W,V,V,K,V,V,W, V,V,V,K,V,V,V, V,V,W,K,W,V,V, W,W,W,W,W,W,W] },
+            { task: "14. Görev: Turuncu bir kedi kafası çiz! 🐱", guide: [W,W,W,W,W,W,W, O,W,W,W,W,W,O, O,O,O,O,O,O,O, O,K,O,O,O,K,O, O,O,K,O,K,O,O, W,O,O,O,O,O,W, W,W,W,W,W,W,W] },
+            { task: "15. Görev (FİNAL): Harikasın! İstediğin bir resmi özgürce çiz! 🎨", guide: null }
+        ];
+
+        function initPalette() {
+            colorList.forEach(color => {
+                const btn = document.createElement('button');
+                btn.className = 'color-btn';
+                btn.style.backgroundColor = color;
+                if (color === activeColor) btn.classList.add('active');
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    activeColor = color;
+                    document.getElementById('tool-pencil').click();
+                });
+                paletteContainer.appendChild(btn);
+            });
+        }
+
+        function createGrid() {
+            gridContainer.innerHTML = '';
+            for (let i = 0; i < 1600; i++) { // 40x40 = 1600
+                const cell = document.createElement('div');
+                cell.className = 'pixel-cell';
+                cell.style.backgroundColor = 'white';
+                
+                cell.addEventListener('mousedown', (e) => { isDrawing = true; paint(cell); });
+                cell.addEventListener('mouseenter', (e) => { if (isDrawing) paint(cell); });
+                cell.addEventListener('touchstart', (e) => { e.preventDefault(); isDrawing = true; paint(cell); });
+                cell.addEventListener('touchmove', (e) => {
+                    e.preventDefault();
+                    const touch = e.touches[0];
+                    const target = document.elementFromPoint(touch.clientX, touch.clientY);
+                    if (target && target.classList.contains('pixel-cell')) paint(target);
+                });
+                
+                gridContainer.appendChild(cell);
+            }
+            
+            document.addEventListener('mouseup', () => isDrawing = false);
+            document.addEventListener('touchend', () => isDrawing = false);
+        }
+
+        function paint(cell) {
+            if (activeTool === 'eraser') {
+                cell.style.backgroundColor = 'white';
+            } else if (activeTool === 'pencil') {
+                cell.style.backgroundColor = activeColor;
+            }
+        }
+
+        function loadLevel() {
+            const level = levels[currentLevel];
+            instructionText.innerText = level.task;
+            levelNumDisp.innerText = currentLevel + 1;
+            isAnimated = false;
+            gridContainer.classList.remove('is-animating');
+            animateBtn.innerText = "✨ CANLANDIR";
+            
+            if (level.guide) {
+                showHintBtn.classList.remove('hidden');
+                hintPanel.style.display = 'none'; // Başlangıçta kapalı gelir
+                showHintBtn.innerText = "İPUCU 🎈";
+                guideImage.innerHTML = '';
+                level.guide.forEach(color => {
+                    const gCell = document.createElement('div');
+                    gCell.style.backgroundColor = color;
+                    guideImage.appendChild(gCell);
+                });
+            } else {
+                showHintBtn.classList.add('hidden');
+                hintPanel.style.display = 'none';
+            }
+            
+            if (currentLevel === levels.length - 1) {
+                nextBtn.innerText = "OYUNU BİTİR! 🏁";
+            } else {
+                nextBtn.innerText = "SONRAKİ ➡️";
+            }
+        }
+
+        // Buton Dinleyicileri
+        startActivityBtn.addEventListener('click', () => {
+            startScreen.style.display = 'none';
+        });
+
+        toolButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                toolButtons.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                activeTool = btn.id.replace('tool-', '');
+            });
+        });
+
+        clearBtn.addEventListener('click', () => {
+            document.querySelectorAll('.pixel-cell').forEach(c => c.style.backgroundColor = 'white');
+        });
+
+        animateBtn.addEventListener('click', () => {
+            isAnimated = !isAnimated;
+            if (isAnimated) {
+                gridContainer.classList.add('is-animating');
+                animateBtn.innerText = "⏹️ DURDUR";
+            } else {
+                gridContainer.classList.remove('is-animating');
+                animateBtn.innerText = "✨ CANLANDIR";
+            }
+        });
+
+        showHintBtn.addEventListener('click', () => {
+            if (hintPanel.style.display === 'none' || hintPanel.style.display === '') {
+                hintPanel.style.display = 'flex';
+                showHintBtn.innerText = "GİZLE 🎈";
+            } else {
+                hintPanel.style.display = 'none';
+                showHintBtn.innerText = "İPUCU 🎈";
+            }
+        });
+
+        nextBtn.addEventListener('click', () => {
+            totalHearts += 5;
+            totalHeartsDisp.innerText = totalHearts;
+            document.getElementById('celebration-title').innerText = "HARİKA!";
+            celebration.style.display = 'flex';
+        });
+
+        continueBtn.addEventListener('click', () => {
+            celebration.style.display = 'none';
+            if (currentLevel < levels.length - 1) {
+                currentLevel++;
+                clearBtn.click();
+                loadLevel();
+            } else {
+                alert("Tebrikler! Oyunu 15 bölümün hepsini bitirerek tamamladın! Toplam " + totalHearts + " kalp kazandın!");
+                currentLevel = 0;
+                totalHearts = 0;
+                totalHeartsDisp.innerText = 0;
+                clearBtn.click();
+                loadLevel();
+                startScreen.style.display = 'flex';
+            }
+        });
+
+        // Oyunu Başlatma
+        function oyunuBaslat() {
+            initPalette();
+            createGrid(); 
+            loadLevel(); 
+        }
+
+        oyunuBaslat();
+
+    </script>
+</body>
+</html>
